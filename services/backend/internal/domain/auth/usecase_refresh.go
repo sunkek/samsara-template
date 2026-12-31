@@ -19,24 +19,29 @@ func (d *Domain) Refresh(ctx context.Context, refreshToken string) (model.Tokens
 	if err != nil {
 		return model.Tokens{}, err
 	}
-	// Rotate first, and atomically: Claim both checks the denylist and adds to
-	// it in one operation, so of two concurrent presentations of the same token
-	// exactly one proceeds. Doing this before the user lookup also means a
-	// replay cannot be timed against a slow database read.
 	ttl := time.Until(claims.ExpiresAt)
 	if ttl <= 0 {
 		return model.Tokens{}, mishap.New("refresh token expired", e.JWT)
 	}
+	// Read the user before spending the token: if the database is unreachable,
+	// the caller must be able to retry with the same token once it is back. Only
+	// a user who is gone makes the token invalid.
+	u, err := d.db.GetUserByID(ctx, claims.UserID)
+	if err != nil {
+		if isNotFound(err) {
+			return model.Tokens{}, mishap.New("invalid refresh token", e.JWT)
+		}
+		return model.Tokens{}, mishap.Wrap(err, "read user")
+	}
+	// Rotate atomically: Claim both checks the denylist and adds to it in one
+	// operation, so of two concurrent presentations of the same token exactly
+	// one proceeds.
 	claimed, err := d.revoker.Claim(ctx, claims.ID, ttl)
 	if err != nil {
 		return model.Tokens{}, mishap.Wrap(err, "claim refresh token")
 	}
 	if !claimed {
 		return model.Tokens{}, mishap.New("refresh token already used or revoked", e.JWT)
-	}
-	u, err := d.db.GetUserByID(ctx, claims.UserID)
-	if err != nil {
-		return model.Tokens{}, mishap.New("invalid refresh token", e.JWT)
 	}
 	return d.tok.issue(u.ID, u.Email)
 }

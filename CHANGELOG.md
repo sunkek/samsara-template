@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the template's spec names its definitions after the template's module path
   and lists every sample's endpoints, so every fork failed `check-api-docs`
   until someone ran `make gen-api-docs`.
+- A database outage no longer signs people out. `/auth/refresh` answered 401 to
+  any database error and had already spent the token, so the caller could not
+  retry; it now reads the user first and answers 500. `/auth/login` answered
+  "invalid credentials" during an outage and now answers 500 as well.
 - `make check-api-docs` failed to fail: when swag itself errored, it printed
   "swagger docs are up to date" and exited 0. Both CI files also installed
   swag `v2.0.0`, which does not exist (v2 has only release candidates); they

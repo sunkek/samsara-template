@@ -29,6 +29,10 @@ var dummyHash = sync.OnceValue(func() []byte {
 func (d *Domain) Login(ctx context.Context, in model.LoginInput) (model.Tokens, error) {
 	email := strings.TrimSpace(strings.ToLower(in.Email))
 	u, err := d.db.GetUserByEmail(ctx, email)
+	if err != nil && !isNotFound(err) {
+		// A failed lookup says nothing about the credentials.
+		return model.Tokens{}, mishap.Wrap(err, "read user")
+	}
 	if err != nil {
 		// Return a uniform credentials error regardless of whether the user
 		// exists, and spend the same bcrypt work as a wrong password, so

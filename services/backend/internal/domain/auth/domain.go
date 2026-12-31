@@ -1,6 +1,12 @@
 package auth
 
-import "time"
+import (
+	"time"
+
+	"github.com/sunkek/mishap"
+
+	"github.com/sunkek/samsara-template/backend/internal/common/e"
+)
 
 // Domain holds the auth use cases. It depends on the DB outbound port, a
 // Revoker for the refresh-token denylist, and an internal token manager for
@@ -29,3 +35,10 @@ func New(db DB, revoker Revoker, secret string, accessTTL, refreshTTL time.Durat
 }
 
 var _ Service = (*Domain)(nil)
+
+// isNotFound reports whether the DB port said there is no such user, as opposed
+// to failing to answer.
+func isNotFound(err error) bool {
+	m, ok := mishap.As(err)
+	return ok && m.Code() == e.NotFound
+}
