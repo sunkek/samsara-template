@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- The rate limiter could lose count of a caller behind a trusted proxy. There
+  `c.IP()` returns a slice of a header buffer that Fiber reuses, and the limiter
+  kept it as its map key; it now keeps a copy.
 - A fork's committed Swagger spec now matches it. `bootstrap.sh` runs
   `go mod tidy` and regenerates `services/backend/docs` with the pinned swag;
   the template's spec names its definitions after the template's module path
