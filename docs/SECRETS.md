@@ -45,8 +45,8 @@ credential.
 
 `env-sync` adds variables the template has and an environment lacks, leaving
 every existing value alone. `gen-env` is not the tool for that: it materializes
-a whole environment with fresh secrets and will not fill a gap in an existing
-one.
+a whole environment with fresh secrets, will not fill a gap in an existing
+one, and stops if any of its files exists unless you pass `FORCE=1`.
 
 ## Does this repository want SOPS?
 

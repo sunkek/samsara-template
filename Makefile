@@ -126,9 +126,26 @@ GEN_ENVS ?= dev local
 #      env/local, so the secret pool is generated ONCE and shared across every
 #      environment in GEN_ENVS — dev and local get identical credentials.
 # feat:end
+#
+# It stops if any file it would write exists, unless FORCE=1: those files hold
+# the secrets a running stack was set up with, and values filled in by hand.
 gen-env:
 	@set -e; \
 	src_dir="$(ENV_DIR)/example"; \
+	if [ "$(FORCE)" != "1" ]; then \
+		existing=""; \
+		for env in $(GEN_ENVS); do \
+			for src in "$$src_dir"/*.env; do \
+				dst="$(ENV_DIR)/$$env/$$(basename "$$src")"; \
+				[ ! -e "$$dst" ] || existing="$$existing $$dst"; \
+			done; \
+		done; \
+		if [ -n "$$existing" ]; then \
+			echo "gen-env writes new secrets over everything in:$$existing" >&2; \
+			echo "Nothing was changed. Move them aside, or pass FORCE=1 to replace them." >&2; \
+			exit 1; \
+		fi; \
+	fi; \
 	gen() { openssl rand -hex 32; }; \
 	pg_app="$$(gen)"; pg_super="$$(gen)"; \
 	mq_app="$$(gen)"; mq_admin="$$(gen)"; \

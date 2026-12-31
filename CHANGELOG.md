@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- `make gen-env` stops if a file it would write already exists, unless
+  `FORCE=1`. It used to replace every secret and hand-filled value without
+  asking, and `make env-sync` told people to run it when one file was missing;
+  that message now says how to add the file.
 - The rate limiter could lose count of a caller behind a trusted proxy. There
   `c.IP()` returns a slice of a header buffer that Fiber reuses, and the limiter
   kept it as its map key; it now keeps a copy.
