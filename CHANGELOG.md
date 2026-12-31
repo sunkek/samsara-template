@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "swagger docs are up to date" and exited 0. Both CI files also installed
   swag `v2.0.0`, which does not exist (v2 has only release candidates); they
   now pin `v2.0.0-rc6`, as do the README and the Makefile notes.
+- The sample endpoints: `GET /notes/abc` and `GET /articles/abc` answered 500,
+  because Postgres rejects an id that is not a UUID, and now answer 404. An
+  empty list was returned as `null` and is now `[]`.
 - The `articlestats` handler annotation named its response type by the
   template's module path, which broke Swagger generation in any renamed fork.
 - Forks without the `article` samples no longer keep their leftovers: the
