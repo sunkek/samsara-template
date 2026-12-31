@@ -149,7 +149,9 @@ cmd_sync() {
       [ -e "$tmpl" ] || die "no .env files in $EXAMPLE_DIR"
       local base dst; base="$(basename "$tmpl")"; dst="env/$e/$base"
       if [ ! -f "$dst" ]; then
-        echo "env/$e/$base is missing entirely -- run: make gen-env GEN_ENVS=$e APP=<name>"
+        # Not a job for gen-env, which would replace the secrets in the files
+        # this environment already has.
+        echo "env/$e/$base is missing entirely -- copy $tmpl there and replace each \"password\"; where another file holds the same credential, use its value"
         continue
       fi
       # Read the template rather than the environment, so a variable the

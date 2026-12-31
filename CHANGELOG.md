@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- `make gen-env` stops if a file it would write already exists, unless
+  `FORCE=1`. It used to replace every secret and hand-filled value without
+  asking, and `make env-sync` told people to run it when one file was missing;
+  that message now says how to add the file.
 - A fork's committed Swagger spec now matches it. `bootstrap.sh` runs
   `go mod tidy` and regenerates `services/backend/docs` with the pinned swag;
   the template's spec names its definitions after the template's module path
