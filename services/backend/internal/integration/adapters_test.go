@@ -73,6 +73,23 @@ func hasCode(err error, code mishap.Code) bool {
 	return ok && m.Code() == code
 }
 
+// An empty table must list as [], not null: the difference is a crash in any
+// client that maps over the response. This stands before the tests that insert
+// notes, so it runs in CI's fresh database; a developer's own data is left
+// alone and skips it.
+func TestNoteAdapterListsAnEmptyTableAsAnEmptyList(t *testing.T) {
+	list, err := notepg.New(component(t)).List(context.Background())
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	if len(list) > 0 {
+		t.Skip("the notes table is not empty")
+	}
+	if list == nil {
+		t.Error("List of an empty table is nil, which encodes as null")
+	}
+}
+
 func TestNoteAdapter(t *testing.T) {
 	pg := component(t)
 	a := notepg.New(pg)
@@ -122,6 +139,9 @@ func TestNoteAdapter(t *testing.T) {
 	}
 	if !hasCode(err, e.NotFound) {
 		t.Errorf("Get with an unknown id = %v, want code %s", err, e.NotFound)
+	}
+	if _, err := a.Get(ctx, "not-a-uuid"); !hasCode(err, e.NotFound) {
+		t.Errorf("Get with a malformed id = %v, want code %s", err, e.NotFound)
 	}
 }
 
@@ -220,6 +240,9 @@ func TestArticleAdapter(t *testing.T) {
 	}
 	if _, err := a.Get(ctx, uuid.NewString()); !hasCode(err, e.NotFound) {
 		t.Errorf("Get with an unknown id = %v, want code %s", err, e.NotFound)
+	}
+	if _, err := a.Get(ctx, "not-a-uuid"); !hasCode(err, e.NotFound) {
+		t.Errorf("Get with a malformed id = %v, want code %s", err, e.NotFound)
 	}
 }
 

@@ -12,15 +12,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `FORCE=1`. It used to replace every secret and hand-filled value without
   asking, and `make env-sync` told people to run it when one file was missing;
   that message now says how to add the file.
+- The rate limiter could lose count of a caller behind a trusted proxy. There
+  `c.IP()` returns a slice of a header buffer that Fiber reuses, and the limiter
+  kept it as its map key; it now keeps a copy.
 - A fork's committed Swagger spec now matches it. `bootstrap.sh` runs
   `go mod tidy` and regenerates `services/backend/docs` with the pinned swag;
   the template's spec names its definitions after the template's module path
   and lists every sample's endpoints, so every fork failed `check-api-docs`
   until someone ran `make gen-api-docs`.
+- A database outage no longer signs people out. `/auth/refresh` answered 401 to
+  any database error and had already spent the token, so the caller could not
+  retry; it now reads the user first and answers 500. `/auth/login` answered
+  "invalid credentials" during an outage and now answers 500 as well.
 - `make check-api-docs` failed to fail: when swag itself errored, it printed
   "swagger docs are up to date" and exited 0. Both CI files also installed
   swag `v2.0.0`, which does not exist (v2 has only release candidates); they
   now pin `v2.0.0-rc6`, as do the README and the Makefile notes.
+- The sample endpoints: `GET /notes/abc` and `GET /articles/abc` answered 500,
+  because Postgres rejects an id that is not a UUID, and now answer 404. An
+  empty list was returned as `null` and is now `[]`.
 - The `articlestats` handler annotation named its response type by the
   template's module path, which broke Swagger generation in any renamed fork.
 - Forks without the `article` samples no longer keep their leftovers: the

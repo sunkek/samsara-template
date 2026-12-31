@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -16,12 +17,16 @@ import (
 )
 
 // stubDB is an in-memory auth.DB. byEmail/byID are looked up by the use cases;
-// a nil entry makes the lookup return a not-found error.
+// a nil entry makes the lookup return a not-found error. down makes every lookup
+// fail the way an unreachable database does.
 type stubDB struct {
 	byEmail   map[string]model.User
 	byID      map[string]model.User
 	insertErr error
+	down      bool
 }
+
+var errDBDown = errors.New("connection refused")
 
 func (s *stubDB) InsertUser(_ context.Context, u model.User) (model.User, error) {
 	if s.insertErr != nil {
@@ -31,6 +36,9 @@ func (s *stubDB) InsertUser(_ context.Context, u model.User) (model.User, error)
 }
 
 func (s *stubDB) GetUserByEmail(_ context.Context, email string) (model.User, error) {
+	if s.down {
+		return model.User{}, errDBDown
+	}
 	if u, ok := s.byEmail[email]; ok {
 		return u, nil
 	}
@@ -38,6 +46,9 @@ func (s *stubDB) GetUserByEmail(_ context.Context, email string) (model.User, er
 }
 
 func (s *stubDB) GetUserByID(_ context.Context, id string) (model.User, error) {
+	if s.down {
+		return model.User{}, errDBDown
+	}
 	if u, ok := s.byID[id]; ok {
 		return u, nil
 	}
@@ -178,6 +189,23 @@ func TestRefresh(t *testing.T) {
 	})
 }
 
+// A database outage says nothing about the token. Answering 401 would sign the
+// caller out, and spending the token would keep them out once the database is
+// back.
+func TestRefreshSurvivesADatabaseOutage(t *testing.T) {
+	db := &stubDB{byID: map[string]model.User{"u1": {ID: "u1", Email: "a@b.com"}}, down: true}
+	d := newDomain(db)
+	toks, _ := d.tok.issue("u1", "a@b.com")
+
+	if _, err := d.Refresh(context.Background(), toks.RefreshToken); !errors.Is(err, errDBDown) || codeOf(err) == e.JWT {
+		t.Fatalf("during the outage: got %v, want the database error and not e.JWT", err)
+	}
+	db.down = false
+	if _, err := d.Refresh(context.Background(), toks.RefreshToken); err != nil {
+		t.Fatalf("after the outage the same token must still work: %v", err)
+	}
+}
+
 func TestLogoutRevokesRefresh(t *testing.T) {
 	db := &stubDB{byID: map[string]model.User{"u1": {ID: "u1", Email: "a@b.com"}}}
 	d := New(db, &stubRevoker{}, "test-secret", 15*time.Minute, time.Hour)
@@ -305,6 +333,12 @@ func TestLogin(t *testing.T) {
 		_, err := newDomain(db).Login(context.Background(), model.LoginInput{Email: "nobody@b.com", Password: "x"})
 		if codeOf(err) != e.Unauthorized {
 			t.Fatalf("want e.Unauthorized (401), got %v", err)
+		}
+	})
+	t.Run("database outage is not a wrong password", func(t *testing.T) {
+		_, err := newDomain(&stubDB{down: true}).Login(context.Background(), model.LoginInput{Email: "a@b.com", Password: "correct-horse"})
+		if !errors.Is(err, errDBDown) || codeOf(err) == e.Unauthorized {
+			t.Fatalf("got %v, want the database error and not e.Unauthorized", err)
 		}
 	})
 	t.Run("wrong password", func(t *testing.T) {

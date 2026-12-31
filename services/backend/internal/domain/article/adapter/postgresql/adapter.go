@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/sunkek/mishap"
 	pgcmp "github.com/sunkek/samsara-components/postgresql"
@@ -34,7 +35,8 @@ func (a *Adapter) Insert(ctx context.Context, n model.Article) (model.Article, e
 
 func (a *Adapter) List(ctx context.Context) ([]model.Article, error) {
 	const q = `SELECT id, title, body, created_at, updated_at FROM articles ORDER BY created_at DESC`
-	var out []model.Article
+	// Not a nil slice: that would encode as null, and the API promises a list.
+	out := []model.Article{}
 	if err := a.pg.Select(ctx, &out, q); err != nil {
 		return nil, mishap.Wrap(err, "list articles")
 	}
@@ -42,6 +44,11 @@ func (a *Adapter) List(ctx context.Context) ([]model.Article, error) {
 }
 
 func (a *Adapter) Get(ctx context.Context, id string) (model.Article, error) {
+	// Postgres refuses to compare a UUID column with anything else, which would
+	// surface as a 500. No article has such an id.
+	if uuid.Validate(id) != nil {
+		return model.Article{}, mishap.New("article not found", e.NotFound)
+	}
 	const q = `SELECT id, title, body, created_at, updated_at FROM articles WHERE id = $1`
 	var out model.Article
 	if err := a.pg.Get(ctx, &out, q, id); err != nil {
